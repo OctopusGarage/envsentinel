@@ -197,6 +197,8 @@ func ruleText(id string) string {
 		return "Only Asia/Shanghai and Asia/Urumqi are China timezone signals."
 	case "system_proxy":
 		return "Localhost proxy is informational; China provider/domain targets are high signals."
+	case "device":
+		return "Language, locale, input source, and device names are informational local exposure signals."
 	case "env_vars":
 		return "Proxy variables are informational unless they contain China-related endpoint terms."
 	case "shell_files":
@@ -207,6 +209,8 @@ func ruleText(id string) string {
 		return "Claude settings are high only when custom endpoints/models contain China-related terms."
 	case "network":
 		return "CN is a China network signal; non-China exits are OK."
+	case "network_consistency":
+		return "DNS, timezone, and hosting-like ASN signals are checked for obvious local/exit inconsistency."
 	default:
 		return ""
 	}
@@ -231,7 +235,7 @@ func displaySummary(check model.CheckResult, verbose bool) string {
 
 func isGenericCleanSummary(check model.CheckResult) bool {
 	switch check.Title {
-	case "Timezone", "Network", "System Proxy":
+	case "Timezone", "Network", "Network Consistency", "System Proxy":
 		return false
 	default:
 		return strings.Contains(check.Summary, "no ") ||

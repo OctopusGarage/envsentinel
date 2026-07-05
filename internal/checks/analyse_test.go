@@ -22,7 +22,10 @@ func TestBuildReportAggregatesChecksInStableOrder(t *testing.T) {
 	if len(report.Checks) == 0 || report.Checks[0].ID != "timezone" {
 		t.Fatalf("first check = %#v, want timezone", report.Checks)
 	}
-	if report.Checks[len(report.Checks)-1].ID != "network" {
-		t.Fatalf("last check = %#v, want network", report.Checks[len(report.Checks)-1])
+	if report.Checks[len(report.Checks)-1].ID != "network_consistency" {
+		t.Fatalf("last check = %#v, want network_consistency", report.Checks[len(report.Checks)-1])
+	}
+	if report.Checks[2].ID != "device" {
+		t.Fatalf("third check = %#v, want device", report.Checks[2])
 	}
 }

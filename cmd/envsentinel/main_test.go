@@ -244,6 +244,41 @@ func TestRenderInspectShell(t *testing.T) {
 	}
 }
 
+func TestRenderInspectDevice(t *testing.T) {
+	rep := model.Report{Checks: []model.CheckResult{
+		{ID: "device", Title: "Device", Status: model.StatusOK, Summary: "clean"},
+		{ID: "network", Title: "Network", Status: model.StatusOK, Summary: "JP"},
+	}}
+	got, err := renderInspect(rep, "device")
+	if err != nil {
+		t.Fatalf("renderInspect returned error: %v", err)
+	}
+	if !strings.Contains(got, "Inspect Device") || !strings.Contains(got, "Device") {
+		t.Fatalf("inspect output missing device check:\n%s", got)
+	}
+	if strings.Contains(got, "Network") {
+		t.Fatalf("inspect device should not include network:\n%s", got)
+	}
+}
+
+func TestRenderInspectNetworkIncludesConsistency(t *testing.T) {
+	rep := model.Report{Checks: []model.CheckResult{
+		{ID: "network", Title: "Network", Status: model.StatusOK, Summary: "JP"},
+		{ID: "network_consistency", Title: "Network Consistency", Status: model.StatusNotice, Summary: "hosting-like ASN"},
+		{ID: "device", Title: "Device", Status: model.StatusOK, Summary: "clean"},
+	}}
+	got, err := renderInspect(rep, "network")
+	if err != nil {
+		t.Fatalf("renderInspect returned error: %v", err)
+	}
+	if !strings.Contains(got, "Network Consistency") {
+		t.Fatalf("inspect network missing consistency check:\n%s", got)
+	}
+	if strings.Contains(got, "Device") {
+		t.Fatalf("inspect network should not include device:\n%s", got)
+	}
+}
+
 func TestRenderInspectUnknownSection(t *testing.T) {
 	if _, err := renderInspect(model.Report{}, "billing"); err == nil {
 		t.Fatalf("expected unknown inspect section error")

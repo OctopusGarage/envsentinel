@@ -138,7 +138,7 @@ func runFix(args []string, stdout io.Writer) (int, error) {
 
 func runInspect(args []string, stdout io.Writer) (int, error) {
 	if len(args) == 0 {
-		return 2, fmt.Errorf("inspect requires shell, proxy, network, tools, or all")
+		return 2, fmt.Errorf("inspect requires shell, proxy, network, device, tools, or all")
 	}
 	section := args[0]
 	fs := flag.NewFlagSet("inspect "+section, flag.ContinueOnError)
@@ -279,6 +279,10 @@ func runRules(stdout io.Writer) int {
 	fmt.Fprintln(stdout, "  - Asia/Urumqi")
 	fmt.Fprintln(stdout, "Network")
 	fmt.Fprintln(stdout, "  - country=CN")
+	fmt.Fprintln(stdout, "  - DNS resolver country and timezone are checked against exit context")
+	fmt.Fprintln(stdout, "  - hosting-like ASN names are informational exposure signals")
+	fmt.Fprintln(stdout, "Device")
+	fmt.Fprintln(stdout, "  - Chinese language, locale, input source, or device-name signals are informational")
 	fmt.Fprintln(stdout, "Terms")
 	for _, term := range checks.ChinaSignalTerms() {
 		fmt.Fprintf(stdout, "  - %s\n", term)
@@ -321,11 +325,13 @@ func inspectIDs(section string) ([]string, string, error) {
 	case "proxy":
 		return []string{"system_proxy", "env_vars", "npm", "git", "brew"}, "Proxy", nil
 	case "network":
-		return []string{"network"}, "Network", nil
+		return []string{"network", "network_consistency"}, "Network", nil
+	case "device":
+		return []string{"device"}, "Device", nil
 	case "tools":
 		return []string{"npm", "git", "brew"}, "Tools", nil
 	case "all":
-		return []string{"timezone", "system_proxy", "env_vars", "shell_files", "npm", "git", "brew", "claude_config", "network"}, "All", nil
+		return []string{"timezone", "system_proxy", "device", "env_vars", "shell_files", "npm", "git", "brew", "claude_config", "network", "network_consistency"}, "All", nil
 	default:
 		return nil, "", fmt.Errorf("unknown inspect section %q", section)
 	}
@@ -592,7 +598,7 @@ Usage:
   envsentinel completion zsh
   envsentinel completion install zsh [--path path] [--update-zshrc]
   envsentinel doctor
-  envsentinel inspect shell|proxy|network|tools|all [--no-network] [--config path]
+  envsentinel inspect shell|proxy|network|device|tools|all [--no-network] [--config path]
   envsentinel rules
 
 Commands:
@@ -676,7 +682,7 @@ _envsentinel() {
           ;;
         inspect)
           _arguments \
-            '1:section:(shell proxy network tools all)' \
+            '1:section:(shell proxy network device tools all)' \
             '--no-network[skip network exit check]' \
             '--config=[config file path]:file:_files'
           ;;

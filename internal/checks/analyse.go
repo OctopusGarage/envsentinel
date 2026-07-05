@@ -17,6 +17,8 @@ type BuildOptions struct {
 	SkipNetwork      bool
 	Env              []string
 	Timezones        []string
+	DNSResolvers     []string
+	Device           DeviceInfo
 	SystemProxy      SystemProxyInfo
 	ShellFiles       []string
 	ClaudePath       string
@@ -38,6 +40,7 @@ func BuildReport(opts BuildOptions) model.Report {
 	checks := []model.CheckResult{
 		timedCheck(func() model.CheckResult { return EvaluateTimezone(opts.Timezones) }),
 		timedCheck(func() model.CheckResult { return EvaluateSystemProxy(opts.SystemProxy) }),
+		timedCheck(func() model.CheckResult { return EvaluateDeviceLocality(opts.Device) }),
 		timedCheck(func() model.CheckResult { return EvaluateEnvVars(opts.Env) }),
 		timedCheck(func() model.CheckResult { return ScanShellFiles(opts.ShellFiles) }),
 	}
@@ -67,17 +70,22 @@ func BuildReport(opts BuildOptions) model.Report {
 	if opts.ClaudePath != "" {
 		checks = append(checks, timedCheck(func() model.CheckResult { return ReadClaudeSettings(opts.ClaudePath) }))
 	}
+	var networkResult model.CheckResult
 	if opts.NetworkCachePath != "" {
-		checks = append(checks, timedCheck(func() model.CheckResult {
+		networkResult = timedCheck(func() model.CheckResult {
 			return CheckNetworkExitWithCache(opts.Endpoint, opts.SkipNetwork, NetworkCacheOptions{
 				Path: opts.NetworkCachePath,
 				TTL:  opts.NetworkCacheTTL,
 				Now:  opts.Now,
 			})
-		}))
+		})
 	} else {
-		checks = append(checks, timedCheck(func() model.CheckResult { return CheckNetworkExit(opts.Endpoint, opts.SkipNetwork) }))
+		networkResult = timedCheck(func() model.CheckResult { return CheckNetworkExit(opts.Endpoint, opts.SkipNetwork) })
 	}
+	checks = append(checks, networkResult)
+	checks = append(checks, timedCheck(func() model.CheckResult {
+		return EvaluateNetworkConsistency(networkResult, opts.Timezones, opts.DNSResolvers)
+	}))
 
 	return model.Report{
 		Version:     Version,
@@ -118,6 +126,8 @@ func BuildReportFromSystemOptions(opts SystemOptions) model.Report {
 		SkipNetwork:      opts.SkipNetwork,
 		Env:              os.Environ(),
 		Timezones:        DetectTimezones(runner),
+		DNSResolvers:     DetectDNSResolvers(runner),
+		Device:           DetectDeviceInfo(runner),
 		SystemProxy:      DetectSystemProxy(runner),
 		ShellFiles:       DefaultShellFiles(),
 		ClaudePath:       DefaultClaudeSettingsPath(),
@@ -126,6 +136,43 @@ func BuildReportFromSystemOptions(opts SystemOptions) model.Report {
 		NetworkCachePath: DefaultNetworkCachePath(),
 		NetworkCacheTTL:  ttl,
 	})
+}
+
+func DetectDNSResolvers(runner model.CommandRunner) []string {
+	if runner == nil {
+		return nil
+	}
+	out, err := runner("scutil", "--dns")
+	if err != nil {
+		return nil
+	}
+	return ParseDNSResolvers(out)
+}
+
+func DetectDeviceInfo(runner model.CommandRunner) DeviceInfo {
+	if runner == nil {
+		return DeviceInfo{}
+	}
+	info := DeviceInfo{}
+	if out, err := runner("defaults", "read", "-g", "AppleLanguages"); err == nil {
+		info.Languages = strings.TrimSpace(out)
+	}
+	if out, err := runner("defaults", "read", "-g", "AppleLocale"); err == nil {
+		info.Locale = strings.TrimSpace(out)
+	}
+	if out, err := runner("defaults", "read", "com.apple.HIToolbox", "AppleEnabledInputSources"); err == nil {
+		info.InputSources = strings.TrimSpace(out)
+	}
+	if out, err := runner("scutil", "--get", "ComputerName"); err == nil {
+		info.ComputerName = strings.TrimSpace(out)
+	}
+	if out, err := runner("scutil", "--get", "HostName"); err == nil {
+		info.HostName = strings.TrimSpace(out)
+	}
+	if out, err := runner("scutil", "--get", "LocalHostName"); err == nil {
+		info.LocalHostName = strings.TrimSpace(out)
+	}
+	return info
 }
 
 func DetectTimezones(runner model.CommandRunner) []string {

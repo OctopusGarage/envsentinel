@@ -4,6 +4,8 @@ Terminal-first local environment audit for Claude Code users.
 
 `envsentinel` checks timezone, system proxy, shell environment, developer-tool proxy settings, Claude settings, and optional network exit details. It focuses on China-related local signals, not on forcing a specific target country.
 
+It also checks local consistency signals such as DNS resolvers, timezone-vs-exit context, hosting-like ASN names, macOS language/locale/input-source settings, and device names.
+
 ## Safety Boundary
 
 This tool does not automate account evasion, bypass service rules, purchase infrastructure, configure VPN/proxy software, or modify payment, phone, browser fingerprint, or identity details. It is a local configuration audit tool.
@@ -61,12 +63,14 @@ Network lookups are cached for `network_cache_ttl_minutes` at `~/.cache/envsenti
 
 - Timezone from `/etc/localtime`, `TZ`, and Node `Intl.DateTimeFormat` when Node is available
 - macOS system proxy via `scutil --proxy`
+- macOS device locality: language, locale, input sources, and computer/host names
 - Current environment variables matching proxy, Claude, Anthropic, or base URL names
 - Shell startup files: `~/.zshrc`, `~/.zshenv`, `~/.bashrc`, `~/.bash_profile`, `~/.profile`
 - npm and Git proxy configuration
 - Homebrew proxy-related config lines
 - Claude settings at `~/.claude/settings.json`
 - Network exit via `https://ipinfo.io/json`, unless `--no-network` is set
+- Network consistency: DNS resolvers, timezone-vs-exit mismatch, and hosting-like ASN heuristics
 
 ## Output
 
@@ -145,6 +149,7 @@ Use `inspect` when you only want one group:
 envsentinel inspect shell
 envsentinel inspect proxy
 envsentinel inspect network
+envsentinel inspect device
 envsentinel inspect tools
 envsentinel inspect all
 ```
