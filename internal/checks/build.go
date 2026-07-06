@@ -2,15 +2,14 @@ package checks
 
 import (
 	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/OctopusGarage/envsentinel/internal/model"
 	"github.com/OctopusGarage/envsentinel/internal/risk"
+	"github.com/OctopusGarage/envsentinel/internal/sys"
 )
 
+// Version is set at build time via ldflags.
 var Version = "0.1.0"
 
 type BuildOptions struct {
@@ -18,8 +17,8 @@ type BuildOptions struct {
 	Env              []string
 	Timezones        []string
 	DNSResolvers     []string
-	Device           DeviceInfo
-	SystemProxy      SystemProxyInfo
+	Device           sys.DeviceInfo
+	SystemProxy      sys.SystemProxyInfo
 	ShellFiles       []string
 	ClaudePath       string
 	Runner           model.CommandRunner
@@ -27,6 +26,7 @@ type BuildOptions struct {
 	NetworkCachePath string
 	NetworkCacheTTL  time.Duration
 	Now              func() time.Time
+	BrowserDir       string
 }
 
 func BuildReport(opts BuildOptions) model.Report {
@@ -87,6 +87,12 @@ func BuildReport(opts BuildOptions) model.Report {
 		return EvaluateNetworkConsistency(networkResult, opts.Timezones, opts.DNSResolvers)
 	}))
 
+	if opts.BrowserDir != "" {
+		checks = append(checks, timedCheck(func() model.CheckResult {
+			return EvaluateBrowser(opts.BrowserDir)
+		}))
+	}
+
 	return model.Report{
 		Version:     Version,
 		GeneratedAt: opts.Now().UTC(),
@@ -114,10 +120,11 @@ type SystemOptions struct {
 	SkipNetwork     bool
 	Endpoint        string
 	NetworkCacheTTL time.Duration
+	BrowserDir      string
 }
 
 func BuildReportFromSystemOptions(opts SystemOptions) model.Report {
-	runner := RunCommand
+	runner := sys.RunCommand
 	ttl := opts.NetworkCacheTTL
 	if ttl <= 0 {
 		ttl = 5 * time.Minute
@@ -125,119 +132,16 @@ func BuildReportFromSystemOptions(opts SystemOptions) model.Report {
 	return BuildReport(BuildOptions{
 		SkipNetwork:      opts.SkipNetwork,
 		Env:              os.Environ(),
-		Timezones:        DetectTimezones(runner),
-		DNSResolvers:     DetectDNSResolvers(runner),
-		Device:           DetectDeviceInfo(runner),
-		SystemProxy:      DetectSystemProxy(runner),
-		ShellFiles:       DefaultShellFiles(),
-		ClaudePath:       DefaultClaudeSettingsPath(),
+		Timezones:        sys.DetectTimezones(runner),
+		DNSResolvers:     sys.DetectDNSResolvers(runner),
+		Device:           sys.DetectDeviceInfo(runner),
+		SystemProxy:      sys.DetectSystemProxy(runner),
+		ShellFiles:       sys.DefaultShellFiles(),
+		ClaudePath:       sys.DefaultClaudeSettingsPath(),
 		Runner:           runner,
 		Endpoint:         opts.Endpoint,
-		NetworkCachePath: DefaultNetworkCachePath(),
+		NetworkCachePath: sys.DefaultNetworkCachePath(),
 		NetworkCacheTTL:  ttl,
+		BrowserDir:       opts.BrowserDir,
 	})
-}
-
-func DetectDNSResolvers(runner model.CommandRunner) []string {
-	if runner == nil {
-		return nil
-	}
-	out, err := runner("scutil", "--dns")
-	if err != nil {
-		return nil
-	}
-	return ParseDNSResolvers(out)
-}
-
-func DetectDeviceInfo(runner model.CommandRunner) DeviceInfo {
-	if runner == nil {
-		return DeviceInfo{}
-	}
-	info := DeviceInfo{}
-	if out, err := runner("defaults", "read", "-g", "AppleLanguages"); err == nil {
-		info.Languages = strings.TrimSpace(out)
-	}
-	if out, err := runner("defaults", "read", "-g", "AppleLocale"); err == nil {
-		info.Locale = strings.TrimSpace(out)
-	}
-	if out, err := runner("defaults", "read", "com.apple.HIToolbox", "AppleEnabledInputSources"); err == nil {
-		info.InputSources = strings.TrimSpace(out)
-	}
-	if out, err := runner("scutil", "--get", "ComputerName"); err == nil {
-		info.ComputerName = strings.TrimSpace(out)
-	}
-	if out, err := runner("scutil", "--get", "HostName"); err == nil {
-		info.HostName = strings.TrimSpace(out)
-	}
-	if out, err := runner("scutil", "--get", "LocalHostName"); err == nil {
-		info.LocalHostName = strings.TrimSpace(out)
-	}
-	return info
-}
-
-func DetectTimezones(runner model.CommandRunner) []string {
-	zones := []string{}
-	if link, err := os.Readlink("/etc/localtime"); err == nil {
-		if idx := strings.Index(link, "zoneinfo/"); idx >= 0 {
-			zones = append(zones, link[idx+len("zoneinfo/"):])
-		} else {
-			zones = append(zones, link)
-		}
-	}
-	if tz := os.Getenv("TZ"); strings.TrimSpace(tz) != "" {
-		zones = append(zones, tz)
-	}
-	if runner != nil {
-		if out, err := runner("node", "-e", "console.log(Intl.DateTimeFormat().resolvedOptions().timeZone)"); err == nil {
-			zones = append(zones, strings.TrimSpace(out))
-		}
-	}
-	return zones
-}
-
-func DetectSystemProxy(runner model.CommandRunner) SystemProxyInfo {
-	if runner == nil {
-		return SystemProxyInfo{}
-	}
-	out, err := runner("scutil", "--proxy")
-	if err != nil {
-		return SystemProxyInfo{}
-	}
-	return ParseSystemProxy(out)
-}
-
-func DefaultShellFiles() []string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil
-	}
-	return []string{
-		filepath.Join(home, ".zshrc"),
-		filepath.Join(home, ".zshenv"),
-		filepath.Join(home, ".bashrc"),
-		filepath.Join(home, ".bash_profile"),
-		filepath.Join(home, ".profile"),
-	}
-}
-
-func DefaultClaudeSettingsPath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".claude", "settings.json")
-}
-
-func DefaultNetworkCachePath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".cache", "envsentinel", "ipinfo.json")
-}
-
-func RunCommand(name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...)
-	out, err := cmd.CombinedOutput()
-	return string(out), err
 }

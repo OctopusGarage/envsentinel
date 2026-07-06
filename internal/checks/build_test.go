@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/OctopusGarage/envsentinel/internal/model"
+	"github.com/OctopusGarage/envsentinel/internal/sys"
 )
 
 func TestBuildReportAggregatesChecksInStableOrder(t *testing.T) {
@@ -11,7 +12,7 @@ func TestBuildReportAggregatesChecksInStableOrder(t *testing.T) {
 		SkipNetwork: true,
 		Env:         []string{"ANTHROPIC_BASE_URL=https://api.minimaxi.com/anthropic"},
 		Timezones:   []string{"Asia/Taipei"},
-		SystemProxy: SystemProxyInfo{},
+		SystemProxy: sys.SystemProxyInfo{},
 		ShellFiles:  nil,
 		ClaudePath:  "",
 	})

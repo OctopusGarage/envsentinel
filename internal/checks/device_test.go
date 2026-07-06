@@ -5,10 +5,11 @@ import (
 	"testing"
 
 	"github.com/OctopusGarage/envsentinel/internal/model"
+	"github.com/OctopusGarage/envsentinel/internal/sys"
 )
 
 func TestEvaluateDeviceLocalityFindsChineseLocaleInputAndName(t *testing.T) {
-	info := DeviceInfo{
+	info := sys.DeviceInfo{
 		Languages:    "zh-Hans, en-US",
 		Locale:       "zh_CN",
 		InputSources: "com.apple.inputmethod.SCIM.ITABC",
@@ -34,7 +35,7 @@ func TestEvaluateDeviceLocalityFindsChineseLocaleInputAndName(t *testing.T) {
 }
 
 func TestEvaluateDeviceLocalityClean(t *testing.T) {
-	info := DeviceInfo{
+	info := sys.DeviceInfo{
 		Languages:    "en-US",
 		Locale:       "en_US",
 		InputSources: "com.apple.keylayout.US",

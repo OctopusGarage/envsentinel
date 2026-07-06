@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -11,6 +11,15 @@ import (
 	"github.com/OctopusGarage/envsentinel/internal/model"
 )
 
+func runWithWriter(args []string, stdout *bytes.Buffer) (int, error) {
+	var stderr bytes.Buffer
+	code := Run(args, stdout, &stderr)
+	if code == 2 && stderr.Len() > 0 {
+		return code, os.ErrInvalid
+	}
+	return code, nil
+}
+
 func TestShouldUseJSONOutputForceFlag(t *testing.T) {
 	if !shouldUseJSONOutput(true, nil) {
 		t.Fatalf("expected forced JSON output")
@@ -21,7 +30,7 @@ func TestRunVersion(t *testing.T) {
 	var out bytes.Buffer
 	code, err := runWithWriter([]string{"--version"}, &out)
 	if err != nil {
-		t.Fatalf("runWithWriter returned error: %v", err)
+		t.Fatalf("Run returned error: %v", err)
 	}
 	if code != 0 {
 		t.Fatalf("code = %d, want 0", code)
@@ -39,7 +48,7 @@ func TestRunVersionUsesInjectedVersion(t *testing.T) {
 	var out bytes.Buffer
 	code, err := runWithWriter([]string{"--version"}, &out)
 	if err != nil {
-		t.Fatalf("runWithWriter returned error: %v", err)
+		t.Fatalf("Run returned error: %v", err)
 	}
 	if code != 0 {
 		t.Fatalf("code = %d, want 0", code)
@@ -53,7 +62,7 @@ func TestRunConfigPath(t *testing.T) {
 	var out bytes.Buffer
 	code, err := runWithWriter([]string{"config", "path"}, &out)
 	if err != nil {
-		t.Fatalf("runWithWriter returned error: %v", err)
+		t.Fatalf("Run returned error: %v", err)
 	}
 	if code != 0 {
 		t.Fatalf("code = %d, want 0", code)
@@ -67,7 +76,7 @@ func TestRunCompletionZsh(t *testing.T) {
 	var out bytes.Buffer
 	code, err := runWithWriter([]string{"completion", "zsh"}, &out)
 	if err != nil {
-		t.Fatalf("runWithWriter returned error: %v", err)
+		t.Fatalf("Run returned error: %v", err)
 	}
 	if code != 0 {
 		t.Fatalf("code = %d, want 0", code)
@@ -86,7 +95,7 @@ func TestRunCompletionInstallZshWritesFile(t *testing.T) {
 	var out bytes.Buffer
 	code, err := runWithWriter([]string{"completion", "install", "zsh", "--path", path}, &out)
 	if err != nil {
-		t.Fatalf("runWithWriter returned error: %v", err)
+		t.Fatalf("Run returned error: %v", err)
 	}
 	if code != 0 {
 		t.Fatalf("code = %d, want 0", code)
@@ -193,7 +202,7 @@ func TestRunDoctor(t *testing.T) {
 	var out bytes.Buffer
 	code, err := runWithWriter([]string{"doctor"}, &out)
 	if err != nil {
-		t.Fatalf("runWithWriter returned error: %v", err)
+		t.Fatalf("Run returned error: %v", err)
 	}
 	if code != 0 {
 		t.Fatalf("code = %d, want 0", code)
@@ -210,7 +219,7 @@ func TestRunRules(t *testing.T) {
 	var out bytes.Buffer
 	code, err := runWithWriter([]string{"rules"}, &out)
 	if err != nil {
-		t.Fatalf("runWithWriter returned error: %v", err)
+		t.Fatalf("Run returned error: %v", err)
 	}
 	if code != 0 {
 		t.Fatalf("code = %d, want 0", code)

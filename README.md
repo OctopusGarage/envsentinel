@@ -14,10 +14,40 @@ Fix mode stays explicit and preview-first. The current implementation only rende
 
 ## Run
 
-Install the local CLI:
+### One-click install (recommended)
+
+If you have **Go** and **Node.js** installed:
+
+```bash
+./scripts/install.sh
+```
+
+This installs the `envsentinel` CLI and sets up the browser detector dependencies + Playwright Chromium in one go.
+
+After install, run a full check:
+
+```bash
+make check
+```
+
+Or save a JSON report:
+
+```bash
+make check-json
+```
+
+### Manual install
+
+Install only the CLI:
 
 ```bash
 go install ./cmd/envsentinel
+```
+
+Install CLI + browser detector dependencies:
+
+```bash
+make install-all
 ```
 
 Then run:
@@ -29,6 +59,8 @@ envsentinel analyse --no-network
 envsentinel analyse --verbose
 envsentinel analyse --explain
 envsentinel analyse --quiet
+envsentinel analyse --browser              # include browser fingerprint check
+envsentinel analyse --browser --browser-dir ./web/browser-detector
 envsentinel fix --dry-run
 envsentinel config path
 envsentinel config init
@@ -38,11 +70,46 @@ envsentinel completion install zsh
 envsentinel doctor
 envsentinel inspect shell
 envsentinel inspect proxy
+envsentinel inspect network
+envsentinel inspect device
+envsentinel inspect tools
+envsentinel inspect browser                # browser fingerprint signals
+envsentinel inspect all
 envsentinel rules
 envsentinel --version
 ```
 
 `analyze` is accepted as an alias, but `analyse` is the canonical command.
+
+## One-shot full check
+
+To run **system checks + browser fingerprint check** in one command and print a terminal report:
+
+```bash
+make check
+```
+
+This builds the CLI and runs:
+
+```bash
+envsentinel analyse --browser --verbose
+```
+
+To save the full report as JSON instead:
+
+```bash
+make check-json   # writes envsentinel-report.json
+```
+
+Prerequisites for the browser check:
+
+```bash
+cd web/browser-detector
+npm install
+npx playwright install chromium firefox
+```
+
+If Node or Playwright is missing, the browser check is reported as a `NOTICE` and the rest of the report still completes.
 
 Optional config file: `~/.config/envsentinel/config.json`
 
@@ -71,6 +138,37 @@ Network lookups are cached for `network_cache_ttl_minutes` at `~/.cache/envsenti
 - Claude settings at `~/.claude/settings.json`
 - Network exit via `https://ipinfo.io/json`, unless `--no-network` is set
 - Network consistency: DNS resolvers, timezone-vs-exit mismatch, and hosting-like ASN heuristics
+- Optional browser fingerprint signals via `inspect browser` or `analyse --browser`
+
+## Browser signals
+
+The browser detector lives in `web/browser-detector/` and is optional. It runs a headless browser and checks:
+
+- `navigator.language(s)` and `Intl` locale / numbering system / calendar
+- Timezone and UTC offset
+- First day of week
+- Chinese font availability (via `document.fonts.check` or Canvas fallback)
+- CJK punctuation rendering width
+- Screen / hardware / scrollbar auxiliary signals
+- Optional async signals: `userAgentData` high-entropy values and keyboard layout
+
+Enable it with:
+
+```bash
+envsentinel inspect browser
+envsentinel inspect browser --browser-dir ./web/browser-detector
+envsentinel analyse --browser
+```
+
+Setup (only needed once):
+
+```bash
+cd web/browser-detector
+npm install
+npx playwright install chromium firefox
+```
+
+If Node or the detector files are missing, the check is reported as a notice rather than an error.
 
 ## Output
 
@@ -151,6 +249,7 @@ envsentinel inspect proxy
 envsentinel inspect network
 envsentinel inspect device
 envsentinel inspect tools
+envsentinel inspect browser
 envsentinel inspect all
 ```
 
@@ -172,10 +271,23 @@ envsentinel rules
 make test
 make build
 make build VERSION=1.2.3
-make install
+make install              # CLI only
+make install-all          # CLI + browser detector deps
+make setup                # same as ./scripts/install.sh
+make check                # full system + browser check
+make check-json           # save full report as JSON
 make release VERSION=1.2.3
 go test ./...
 go run ./cmd/envsentinel analyse --no-network
 go run ./cmd/envsentinel analyse --explain
 go run ./cmd/envsentinel analyse --json --no-network
+```
+
+Browser detector tests (requires Node and Playwright browsers):
+
+```bash
+cd web/browser-detector
+npm install
+npx playwright install chromium firefox
+npm test
 ```

@@ -2,7 +2,6 @@ package checks
 
 import (
 	"net"
-	"sort"
 	"strings"
 
 	"github.com/OctopusGarage/envsentinel/internal/model"
@@ -29,31 +28,9 @@ var knownDNSResolvers = map[string]resolverProfile{
 	"223.6.6.6":       {Country: "CN", Provider: "AliDNS"},
 }
 
-func ParseDNSResolvers(raw string) []string {
-	seen := map[string]bool{}
-	resolvers := []string{}
-	for _, line := range strings.Split(raw, "\n") {
-		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, "nameserver[") {
-			continue
-		}
-		_, value, ok := strings.Cut(line, ":")
-		if !ok {
-			continue
-		}
-		value = strings.TrimSpace(value)
-		if net.ParseIP(value) == nil || seen[value] {
-			continue
-		}
-		seen[value] = true
-		resolvers = append(resolvers, value)
-	}
-	return resolvers
-}
-
 func EvaluateNetworkConsistency(network model.CheckResult, timezones []string, dnsResolvers []string) model.CheckResult {
-	exitCountry := networkCountry(network)
-	exitOrg := networkOrg(network)
+	exitCountry := model.NetworkCountry(network)
+	exitOrg := model.NetworkOrg(network)
 	evidence := []string{}
 	if exitCountry != "" {
 		evidence = append(evidence, "exit_country="+exitCountry)
@@ -117,35 +94,6 @@ func EvaluateNetworkConsistency(network model.CheckResult, timezones []string, d
 	}
 }
 
-func networkOrg(check model.CheckResult) string {
-	if len(check.Evidence) >= 5 {
-		return check.Evidence[4]
-	}
-	if strings.Contains(check.Summary, " · ") {
-		_, org, ok := strings.Cut(check.Summary, " · ")
-		if ok {
-			org, _, _ = strings.Cut(org, " · cached")
-			return strings.TrimSpace(org)
-		}
-	}
-	return ""
-}
-
-func networkCountry(check model.CheckResult) string {
-	if len(check.Evidence) >= 2 && len(check.Evidence[1]) == 2 {
-		return check.Evidence[1]
-	}
-	if check.Summary == "" {
-		return ""
-	}
-	country, _, _ := strings.Cut(check.Summary, " ")
-	country = strings.Trim(country, " ·")
-	if len(country) == 2 {
-		return country
-	}
-	return ""
-}
-
 func hostingLikeOrg(org string) bool {
 	lower := strings.ToLower(org)
 	terms := []string{
@@ -183,7 +131,7 @@ func isPrivateResolver(value string) bool {
 }
 
 func maxStatus(a, b model.Status) model.Status {
-	if severity(b) > severity(a) {
+	if model.Severity(b) > model.Severity(a) {
 		return b
 	}
 	return a
@@ -193,9 +141,6 @@ func networkConsistencySummary(status model.Status, reasons []string) string {
 	reasons = uniqueStrings(reasons)
 	if len(reasons) == 0 {
 		return "exit, DNS, timezone, and ASN signals look consistent"
-	}
-	if status == model.StatusWarning {
-		return strings.Join(reasons, "; ")
 	}
 	return strings.Join(reasons, "; ")
 }
@@ -208,19 +153,4 @@ func networkConsistencyRecommendation(status model.Status) string {
 		return "Review informational network exposure signals if they are unexpected."
 	}
 	return ""
-}
-
-func uniqueStrings(values []string) []string {
-	seen := map[string]bool{}
-	out := []string{}
-	for _, value := range values {
-		value = strings.TrimSpace(value)
-		if value == "" || seen[value] {
-			continue
-		}
-		seen[value] = true
-		out = append(out, value)
-	}
-	sort.Strings(out)
-	return out
 }

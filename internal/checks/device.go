@@ -5,18 +5,10 @@ import (
 	"unicode"
 
 	"github.com/OctopusGarage/envsentinel/internal/model"
+	"github.com/OctopusGarage/envsentinel/internal/sys"
 )
 
-type DeviceInfo struct {
-	Languages     string
-	Locale        string
-	InputSources  string
-	ComputerName  string
-	HostName      string
-	LocalHostName string
-}
-
-func EvaluateDeviceLocality(info DeviceInfo) model.CheckResult {
+func EvaluateDeviceLocality(info sys.DeviceInfo) model.CheckResult {
 	evidence := []string{}
 	if strings.TrimSpace(info.Languages) != "" {
 		evidence = append(evidence, "languages="+compactDiagnostic(info.Languages))

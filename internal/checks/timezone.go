@@ -31,7 +31,7 @@ func EvaluateTimezone(zones []string) model.CheckResult {
 
 	status := model.StatusOK
 	for _, zone := range cleaned {
-		if severity(ClassifyTimezone(zone)) > severity(status) {
+		if model.Severity(ClassifyTimezone(zone)) > model.Severity(status) {
 			status = ClassifyTimezone(zone)
 		}
 	}
@@ -65,32 +65,5 @@ func timezoneRecommendation(status model.Status) string {
 		return "Run the check again or inspect /etc/localtime manually."
 	default:
 		return ""
-	}
-}
-
-func uniqueNonEmpty(values []string) []string {
-	seen := map[string]bool{}
-	out := []string{}
-	for _, value := range values {
-		value = strings.TrimSpace(value)
-		if value == "" || seen[value] {
-			continue
-		}
-		seen[value] = true
-		out = append(out, value)
-	}
-	return out
-}
-
-func severity(status model.Status) int {
-	switch status {
-	case model.StatusHigh:
-		return 3
-	case model.StatusWarning:
-		return 2
-	case model.StatusNotice:
-		return 1
-	default:
-		return 0
 	}
 }

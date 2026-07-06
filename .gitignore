@@ -10,3 +10,11 @@ coverage.out
 
 .env
 .env.*
+
+# Generated reports
+envsentinel-report.json
+
+# Browser detector artifacts
+web/browser-detector/node_modules/
+web/browser-detector/test-results/
+web/browser-detector/playwright-report/

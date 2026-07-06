@@ -1,0 +1,31 @@
+{
+  "name": "@envsentinel/browser-detector",
+  "version": "0.1.0",
+  "description": "Browser-side heuristic detector for China-region signals, used by envsentinel.",
+  "type": "module",
+  "main": "detector.js",
+  "module": "detector.js",
+  "exports": {
+    ".": "./detector.js",
+    "./config": "./detector-config.json"
+  },
+  "files": [
+    "detector.js",
+    "detector-config.json",
+    "demo.html",
+    "runner.mjs"
+  ],
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "demo": "python3 -m http.server 8765",
+    "run": "node runner.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.45.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

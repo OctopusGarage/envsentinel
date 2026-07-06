@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>China User Detector Demo</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --card: #ffffff;
+      --text: #1f2328;
+      --muted: #656d76;
+      --border: #d1d9e0;
+      --yes: #1a7f37;
+      --yes-bg: #dafbe1;
+      --no: #cf222e;
+      --no-bg: #ffebe9;
+      --unknown: #9a6700;
+      --unknown-bg: #fff8c5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 880px;
+      margin: 0 auto;
+    }
+    h1 { font-size: 24px; margin: 0 0 8px; }
+    .subtitle { color: var(--muted); margin-bottom: 24px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    button {
+      padding: 10px 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background 0.15s;
+    }
+    button:hover { background: #f3f4f6; }
+    button.primary {
+      background: #0969da;
+      color: #fff;
+      border-color: #0969da;
+    }
+    button.primary:hover { background: #0550ae; }
+    .verdict {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 18px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 8px;
+    }
+    .verdict.yes { background: var(--yes-bg); color: var(--yes); }
+    .verdict.no { background: var(--no-bg); color: var(--no); }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .metric {
+      background: var(--bg);
+      padding: 12px;
+      border-radius: 8px;
+    }
+    .metric-label { font-size: 12px; color: var(--muted); }
+    .metric-value { font-size: 18px; font-weight: 600; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 500; }
+    td.value {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-size: 12px;
+      max-width: 320px;
+      word-break: break-all;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge.yes { background: var(--yes-bg); color: var(--yes); }
+    .badge.no { background: var(--no-bg); color: var(--no); }
+    .badge.unknown { background: var(--unknown-bg); color: var(--unknown); }
+    .badge.high { background: #ddf4ff; color: #0550ae; }
+    .badge.medium { background: #f1f5f9; color: #475569; }
+    .badge.low { background: #f6f8fa; color: var(--muted); }
+    .empty { color: var(--muted); text-align: center; padding: 24px; }
+    .config-area {
+      width: 100%;
+      min-height: 120px;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-size: 13px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      resize: vertical;
+    }
+    .contradictions {
+      color: var(--no);
+      font-size: 14px;
+      margin-top: 12px;
+    }
+    .error {
+      color: var(--no);
+      font-size: 14px;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>China User Detector Demo</h1>
+    <div class="subtitle">
+      基于浏览器多源信号的启发式检测草案。结果仅供参考，不能作为唯一判定依据。
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <button class="primary" id="runSync">运行同步检测</button>
+        <button id="runAsync">运行异步检测（含 keyboard / userAgentData）</button>
+        <button id="clearCache">清空缓存并重跑</button>
+      </div>
+      <div id="output" class="empty">点击上方按钮开始检测。</div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top: 0;">自定义配置（JSON）</h3>
+      <textarea class="config-area" id="configInput" spellcheck="false">{
+  "threshold": 0.55,
+  "chinaLocales": ["zh-CN", "zh-Hans-CN", "zh-Hans"],
+  "chinaTimeZones": ["Asia/Shanghai", "Asia/Urumqi", "Asia/Chongqing", "Asia/Harbin"]
+}</textarea>
+      <div class="row" style="margin-top: 12px;">
+        <button id="applyConfig">应用配置</button>
+        <button id="resetConfig">恢复默认</button>
+      </div>
+      <div id="configError" class="error"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      detectChinaUser,
+      detectChinaUserAsync,
+      clearDetectorCache,
+      setConfig,
+      DEFAULT_CONFIG,
+    } from './detector.js';
+
+    const $ = (id) => document.getElementById(id);
+
+    function renderReport(report) {
+      const verdictClass = report.isChinaUser ? 'yes' : 'no';
+      const verdictText = report.isChinaUser ? '判定为中国用户' : '未判定为中国用户';
+
+      const rows = report.signals.map((s) => {
+        const hitClass = s.hit ? 'yes' : s.unknown ? 'unknown' : 'no';
+        const hitText = s.hit ? '命中' : s.unknown ? '未知' : '未命中';
+        const valueText = s.value === null ? '-' : JSON.stringify(s.value);
+        return `
+          <tr>
+            <td>${s.name}</td>
+            <td><span class="badge ${hitClass}">${hitText}</span></td>
+            <td>${s.weight}</td>
+            <td><span class="badge ${s.confidence}">${s.confidence}</span></td>
+            <td class="value">${valueText}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const contradictions = report.contradictions.length
+        ? `<div class="contradictions">⚠️ 矛盾信号：${report.contradictions.join('， ')}</div>`
+        : '';
+
+      $('output').innerHTML = `
+        <div class="row">
+          <span class="verdict ${verdictClass}">${verdictText}</span>
+        </div>
+        <div class="metrics">
+          <div class="metric">
+            <div class="metric-label">Score</div>
+            <div class="metric-value">${report.score}</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Threshold</div>
+            <div class="metric-value">${report.threshold}</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Confidence</div>
+            <div class="metric-value">${report.confidence}</div>
+          </div>
+        </div>
+        ${contradictions}
+        <table style="margin-top: 16px;">
+          <thead>
+            <tr>
+              <th>Signal</th>
+              <th>Hit</th>
+              <th>Weight</th>
+              <th>Confidence</th>
+              <th>Value</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    async function run(sync) {
+      $('output').innerHTML = '<div class="empty">检测中…</div>';
+      try {
+        const report = sync ? detectChinaUser() : await detectChinaUserAsync();
+        renderReport(report);
+      } catch (e) {
+        $('output').innerHTML = `<div class="error">错误：${e.message}</div>`;
+      }
+    }
+
+    $('runSync').addEventListener('click', () => run(true));
+    $('runAsync').addEventListener('click', () => run(false));
+    $('clearCache').addEventListener('click', () => {
+      clearDetectorCache();
+      run(true);
+    });
+
+    $('applyConfig').addEventListener('click', () => {
+      $('configError').textContent = '';
+      try {
+        const cfg = JSON.parse($('configInput').value);
+        setConfig(cfg);
+        run(true);
+      } catch (e) {
+        $('configError').textContent = 'JSON 解析失败：' + e.message;
+      }
+    });
+
+    $('resetConfig').addEventListener('click', () => {
+      $('configInput').value = JSON.stringify({
+        threshold: DEFAULT_CONFIG.threshold,
+        chinaLocales: DEFAULT_CONFIG.chinaLocales,
+        chinaTimeZones: DEFAULT_CONFIG.chinaTimeZones,
+      }, null, 2);
+      setConfig({});
+      run(true);
+    });
+
+    // Run once on load.
+    run(true);
+  </script>
+</body>
+</html>

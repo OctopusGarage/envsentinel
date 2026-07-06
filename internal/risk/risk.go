@@ -7,8 +7,8 @@ func Aggregate(checks []model.CheckResult) model.Overall {
 	points := 0
 
 	for _, check := range checks {
-		sev := severity(check.Status)
-		if sev > severity(status) {
+		sev := model.Severity(check.Status)
+		if sev > model.Severity(status) {
 			status = check.Status
 		}
 		points += scoreContribution(check.Status)
@@ -26,19 +26,6 @@ func Aggregate(checks []model.CheckResult) model.Overall {
 		Status:  status,
 		Score:   score,
 		Summary: summary(status),
-	}
-}
-
-func severity(status model.Status) int {
-	switch status {
-	case model.StatusHigh:
-		return 3
-	case model.StatusWarning:
-		return 2
-	case model.StatusNotice:
-		return 1
-	default:
-		return 0
 	}
 }
 

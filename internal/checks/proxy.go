@@ -4,42 +4,10 @@ import (
 	"strings"
 
 	"github.com/OctopusGarage/envsentinel/internal/model"
+	"github.com/OctopusGarage/envsentinel/internal/sys"
 )
 
-type SystemProxyInfo struct {
-	Enabled bool
-	HTTP    string
-	HTTPS   string
-	SOCKS   string
-}
-
-func ParseSystemProxy(raw string) SystemProxyInfo {
-	values := map[string]string{}
-	for _, line := range strings.Split(raw, "\n") {
-		key, value, ok := strings.Cut(line, ":")
-		if !ok {
-			continue
-		}
-		values[strings.TrimSpace(key)] = strings.TrimSpace(value)
-	}
-
-	info := SystemProxyInfo{}
-	if values["HTTPEnable"] == "1" {
-		info.Enabled = true
-		info.HTTP = joinHostPort(values["HTTPProxy"], values["HTTPPort"])
-	}
-	if values["HTTPSEnable"] == "1" {
-		info.Enabled = true
-		info.HTTPS = joinHostPort(values["HTTPSProxy"], values["HTTPSPort"])
-	}
-	if values["SOCKSEnable"] == "1" {
-		info.Enabled = true
-		info.SOCKS = joinHostPort(values["SOCKSProxy"], values["SOCKSPort"])
-	}
-	return info
-}
-
-func EvaluateSystemProxy(info SystemProxyInfo) model.CheckResult {
+func EvaluateSystemProxy(info sys.SystemProxyInfo) model.CheckResult {
 	if !info.Enabled {
 		return model.CheckResult{
 			ID:      "system_proxy",
@@ -77,16 +45,4 @@ func EvaluateSystemProxy(info SystemProxyInfo) model.CheckResult {
 		Evidence:       evidence,
 		Recommendation: recommendation,
 	}
-}
-
-func joinHostPort(host string, port string) string {
-	host = strings.TrimSpace(host)
-	port = strings.TrimSpace(port)
-	if host == "" {
-		return ""
-	}
-	if port == "" {
-		return host
-	}
-	return host + ":" + port
 }

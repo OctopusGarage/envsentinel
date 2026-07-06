@@ -7,27 +7,6 @@ import (
 	"github.com/OctopusGarage/envsentinel/internal/model"
 )
 
-func TestParseDNSResolversFromScutilOutput(t *testing.T) {
-	raw := `
-DNS configuration
-
-resolver #1
-  nameserver[0] : 223.5.5.5
-  nameserver[1] : 8.8.8.8
-resolver #2
-  nameserver[0] : 223.5.5.5
-`
-
-	got := ParseDNSResolvers(raw)
-
-	if len(got) != 2 {
-		t.Fatalf("len = %d, want 2: %#v", len(got), got)
-	}
-	if got[0] != "223.5.5.5" || got[1] != "8.8.8.8" {
-		t.Fatalf("ParseDNSResolvers = %#v", got)
-	}
-}
-
 func TestEvaluateNetworkConsistencyWarnsOnChinaDNSWithNonChinaExit(t *testing.T) {
 	network := model.CheckResult{
 		ID:       "network",

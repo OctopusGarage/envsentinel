@@ -1,0 +1,26 @@
+{
+  "_description": "Sample external configuration for detector.js. Load with: await loadConfig('./detector-config.json')",
+  "threshold": 0.55,
+  "chinaLocales": [
+    "zh-CN",
+    "zh-Hans-CN",
+    "zh-Hans"
+  ],
+  "chinaTimeZones": [
+    "Asia/Shanghai",
+    "Asia/Urumqi",
+    "Asia/Chongqing",
+    "Asia/Harbin"
+  ],
+  "chinaFonts": [
+    "Microsoft YaHei",
+    "SimSun",
+    "SimHei",
+    "DengXian",
+    "PingFang SC",
+    "Noto Sans CJK SC",
+    "Source Han Sans SC",
+    "WenQuanYi Micro Hei"
+  ],
+  "probeText": "中文检测字体回退宽度中國字體"
+}
