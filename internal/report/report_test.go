@@ -156,6 +156,74 @@ func TestTerminalColorIsOptional(t *testing.T) {
 	}
 }
 
+func TestTerminalDefaultRendersNetworkSelfCheckLinks(t *testing.T) {
+	rep := model.Report{
+		GeneratedAt: time.Unix(0, 0).UTC(),
+		Overall:     model.Overall{Status: model.StatusOK},
+		Checks: []model.CheckResult{
+			{ID: "timezone", Title: "Timezone", Status: model.StatusOK, Summary: "Asia/Tokyo", Evidence: []string{"Asia/Tokyo"}},
+			{ID: "network", Title: "Network", Status: model.StatusOK, Summary: "JP · AS123", Evidence: []string{"203.0.113.42", "JP"}},
+		},
+	}
+
+	got := Terminal(rep, Options{})
+
+	for _, want := range []string{
+		"ping0.cc",
+		"https://ping0.cc",
+		"scamalytics.com/ip/203.0.113.42",
+		"https://scamalytics.com/ip/203.0.113.42",
+		"abuseipdb.com/check/203.0.113.42",
+		"https://www.abuseipdb.com/check/203.0.113.42",
+		"browserleaks.com/webrtc",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("default output missing %q:\n%s", want, got)
+		}
+	}
+}
+
+func TestTerminalDefaultHidesNetworkSelfCheckWhenIPMissing(t *testing.T) {
+	rep := model.Report{
+		GeneratedAt: time.Unix(0, 0).UTC(),
+		Overall:     model.Overall{Status: model.StatusOK},
+		Checks: []model.CheckResult{
+			{ID: "network", Title: "Network", Status: model.StatusNotice, Summary: "network exit check skipped"},
+		},
+	}
+
+	got := Terminal(rep, Options{})
+
+	for _, unwanted := range []string{"ping0.cc", "scamalytics.com", "abuseipdb.com", "browserleaks.com"} {
+		if strings.Contains(got, unwanted) {
+			t.Fatalf("default output should not show self-check URLs when no IP is known (got %q):\n%s", unwanted, got)
+		}
+	}
+}
+
+func TestTerminalVerboseRendersNetworkSelfCheckLinks(t *testing.T) {
+	rep := model.Report{
+		GeneratedAt: time.Unix(0, 0).UTC(),
+		Overall:     model.Overall{Status: model.StatusOK},
+		Checks: []model.CheckResult{
+			{ID: "network", Title: "Network", Status: model.StatusOK, Summary: "US · AS123", Evidence: []string{"198.51.100.7", "US"}},
+		},
+	}
+
+	got := Terminal(rep, Options{Verbose: true})
+
+	for _, want := range []string{
+		"https://ping0.cc",
+		"https://scamalytics.com/ip/198.51.100.7",
+		"https://www.abuseipdb.com/check/198.51.100.7",
+		"browserleaks.com/webrtc",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("verbose output missing %q:\n%s", want, got)
+		}
+	}
+}
+
 func TestJSONRendersValidReport(t *testing.T) {
 	rep := model.Report{
 		Version:     "0.1.0",

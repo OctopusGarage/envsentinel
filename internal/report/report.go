@@ -52,6 +52,9 @@ func Terminal(rep model.Report, opts Options) string {
 		writeChecks(&b, okChecks, true, opts)
 	} else if !opts.Verbose && len(okChecks) > 0 {
 		fmt.Fprintf(&b, "\nVerified  %d checks clean%s  (use --verbose to show)\n", len(okChecks), networkSuffix(okChecks))
+		if lines := networkSelfCheckInline(okChecks); len(lines) > 0 {
+			b.WriteString(lines)
+		}
 	}
 
 	b.WriteString("\n")
@@ -175,6 +178,9 @@ func writeChecks(b *strings.Builder, checks []model.CheckResult, evidence bool, 
 			for _, item := range check.Evidence {
 				fmt.Fprintf(b, "    %s\n", formatEvidence(item))
 			}
+			for _, line := range networkSelfCheckLines(check) {
+				fmt.Fprintf(b, "    %s\n", line)
+			}
 		}
 		if opts.Explain {
 			if rule := ruleText(check.ID); rule != "" {
@@ -182,6 +188,52 @@ func writeChecks(b *strings.Builder, checks []model.CheckResult, evidence bool, 
 			}
 		}
 	}
+}
+
+// networkSelfCheckLines returns click-to-open URLs for checking the current
+// exit IP for cleanliness, fraud score, abuse history, and WebRTC leaks. Only
+// emitted for the network check when evidence contains a usable IP address.
+func networkSelfCheckLines(check model.CheckResult) []string {
+	if check.ID != "network" {
+		return nil
+	}
+	ip := networkSelfCheckIP(check.Evidence)
+	if ip == "" {
+		return nil
+	}
+	return []string{
+		fmt.Sprintf("Self-check IP  ping0.cc -- %s", ping0URL()),
+		fmt.Sprintf("              scamalytics.com/ip/%s -- %s", ip, scamalyticsURL(ip)),
+		fmt.Sprintf("              abuseipdb.com/check/%s -- %s", ip, abuseIPDBURL(ip)),
+		"              browserleaks.com/webrtc  (WebRTC leak check)",
+	}
+}
+
+func networkSelfCheckIP(evidence []string) string {
+	if len(evidence) == 0 {
+		return ""
+	}
+	head := evidence[0]
+	value, _, ok := strings.Cut(head, "=")
+	ip := head
+	if ok {
+		ip = value
+	}
+	ip = strings.TrimSpace(ip)
+	if ip == "" || strings.ContainsAny(ip, " \t") || !strings.Contains(ip, ".") {
+		return ""
+	}
+	return ip
+}
+
+func ping0URL() string { return "https://ping0.cc" }
+
+func scamalyticsURL(ip string) string {
+	return "https://scamalytics.com/ip/" + ip
+}
+
+func abuseIPDBURL(ip string) string {
+	return "https://www.abuseipdb.com/check/" + ip
 }
 
 func durationSuffix(check model.CheckResult) string {
@@ -267,6 +319,28 @@ func networkCountry(check model.CheckResult) string {
 	country = strings.Trim(country, " ·")
 	if len(country) == 2 {
 		return country
+	}
+	return ""
+}
+
+// networkSelfCheckInline returns the click-to-open self-check URLs prefixed by
+// a "Self-check ..." tag, ready to drop under the compact Verified line. It
+// only fires for the network check when an IP address is known.
+func networkSelfCheckInline(okChecks []model.CheckResult) string {
+	for _, check := range okChecks {
+		if check.ID != "network" {
+			continue
+		}
+		ip := networkSelfCheckIP(check.Evidence)
+		if ip == "" {
+			continue
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "          Self-check IP  ping0.cc — https://ping0.cc\n")
+		fmt.Fprintf(&b, "                     scamalytics.com/ip/%s — %s\n", ip, scamalyticsURL(ip))
+		fmt.Fprintf(&b, "                     abuseipdb.com/check/%s — %s\n", ip, abuseIPDBURL(ip))
+		b.WriteString("                     browserleaks.com/webrtc  (WebRTC leak)\n")
+		return b.String()
 	}
 	return ""
 }
